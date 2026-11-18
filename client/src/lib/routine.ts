@@ -11,11 +11,26 @@ function hojeLocal() {
   return `${ano}-${mes}-${dia}`;
 }
 
-export function candidatosParaAgenda(cidadaos: Cidadao[], regras: RegrasPrioridade, microarea: string | null, usados = new Set<string>()) {
+function diasDesdeVisita(cidadao: Cidadao) {
+  if (cidadao.diasUltimaVisitaDomiciliar !== null) return cidadao.diasUltimaVisitaDomiciliar;
+  if (cidadao.mesesUltimaVisitaDomiciliar !== null) return cidadao.mesesUltimaVisitaDomiciliar * 30;
+  return Number.POSITIVE_INFINITY;
+}
+
+export function ruaParaRota(endereco: string | null) {
+  const rua = (endereco ?? "").split(",")[0]?.trim() ?? "";
+  return rua.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR") || "endereco não informado";
+}
+
+function ordenarPorRota<T extends { cidadao: Cidadao }>(itens: T[]) {
+  return [...itens].sort((a, b) => ruaParaRota(a.cidadao.endereco).localeCompare(ruaParaRota(b.cidadao.endereco), "pt-BR") || a.cidadao.nome.localeCompare(b.cidadao.nome, "pt-BR"));
+}
+
+export function candidatosParaAgenda(cidadaos: Cidadao[], regras: RegrasPrioridade, microarea: string | null, usados = new Set<string>(), meta = 10) {
   const filtrados = cidadaos.filter((item) => mesmaMicroarea(item.microarea, microarea) && !usados.has(item.id));
   const prioridades = gerarPrioridades(filtrados, regras);
   const porId = new Map(filtrados.map((item) => [item.id, item]));
-  const priorizadosPorCidadao = new Map<string, { cidadao: Cidadao; motivos: string[]; peso: number }>();
+  const priorizadosPorCidadao = new Map<string, { cidadao: Cidadao; motivos: string[]; peso: number; indicador: boolean }>();
   const pesos = { alta: 0, media: 1, atencao: 2 };
   prioridades.forEach((prioridade) => {
     const cidadao = porId.get(prioridade.cidadaoId);
@@ -24,21 +39,34 @@ export function candidatosParaAgenda(cidadaos: Cidadao[], regras: RegrasPriorida
     if (existente) {
       if (!existente.motivos.includes(prioridade.categoria)) existente.motivos.push(prioridade.categoria);
       existente.peso = Math.min(existente.peso, pesos[prioridade.nivel]);
+      existente.indicador ||= prioridade.categoria !== "Visita domiciliar";
       return;
     }
-    priorizadosPorCidadao.set(cidadao.id, { cidadao, motivos: [prioridade.categoria], peso: pesos[prioridade.nivel] });
+    priorizadosPorCidadao.set(cidadao.id, { cidadao, motivos: [prioridade.categoria], peso: pesos[prioridade.nivel], indicador: prioridade.categoria !== "Visita domiciliar" });
   });
-  const priorizados = Array.from(priorizadosPorCidadao.values()).sort((a, b) => a.peso - b.peso || a.cidadao.nome.localeCompare(b.cidadao.nome)).map((item) => ({ cidadao: item.cidadao, motivo: item.motivos.join(" · ") }));
-  const idsPriorizados = new Set(priorizados.map((item) => item.cidadao.id));
-  const complementares = filtrados.filter((item) => !idsPriorizados.has(item.id)).sort((a, b) => a.nome.localeCompare(b.nome)).map((cidadao) => ({ cidadao, motivo: "Acompanhamento programado" }));
-  return [...priorizados, ...complementares];
+  const priorizados = Array.from(priorizadosPorCidadao.values());
+  const atrasados = [...filtrados].sort((a, b) => diasDesdeVisita(b) - diasDesdeVisita(a) || a.nome.localeCompare(b.nome, "pt-BR"));
+  const primeiraParte = Math.min(5, meta);
+  const selecionados = atrasados.slice(0, primeiraParte).map((cidadao) => {
+    const motivos = priorizados.find((item) => item.cidadao.id === cidadao.id)?.motivos.filter((motivo) => motivo !== "Visita domiciliar") ?? [];
+    return { cidadao, motivo: ["Visita domiciliar · mais atrasada", ...motivos].join(" · ") };
+  });
+  const idsSelecionados = new Set(selecionados.map((item) => item.cidadao.id));
+  const vagasAcompanhamento = Math.max(0, meta - selecionados.length);
+  const candidatosIndicador = priorizados.filter((item) => item.indicador && !idsSelecionados.has(item.cidadao.id)).sort((a, b) => a.peso - b.peso || a.cidadao.nome.localeCompare(b.cidadao.nome, "pt-BR"));
+  const quantidadeIndicadores = Math.min(2, vagasAcompanhamento);
+  const acompanhamento = [...candidatosIndicador.slice(0, quantidadeIndicadores), ...priorizados.filter((item) => !idsSelecionados.has(item.cidadao.id) && !candidatosIndicador.slice(0, quantidadeIndicadores).some((selecionado) => selecionado.cidadao.id === item.cidadao.id)).sort((a, b) => a.peso - b.peso || diasDesdeVisita(b.cidadao) - diasDesdeVisita(a.cidadao) || a.cidadao.nome.localeCompare(b.cidadao.nome, "pt-BR"))].slice(0, vagasAcompanhamento).map((item) => ({ cidadao: item.cidadao, motivo: `Acompanhamento: ${item.motivos.join(" · ")}` }));
+  const selecionadosComPrioridade = ordenarPorRota([...selecionados, ...acompanhamento]);
+  const idsPriorizados = new Set(selecionadosComPrioridade.map((item) => item.cidadao.id));
+  const complementares = filtrados.filter((item) => !idsPriorizados.has(item.id)).sort((a, b) => ruaParaRota(a.endereco).localeCompare(ruaParaRota(b.endereco), "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR")).map((cidadao) => ({ cidadao, motivo: "Acompanhamento programado" }));
+  return [...selecionadosComPrioridade, ...complementares];
 }
 
 export async function criarRotina(meta: number, cidadaos: Cidadao[], regras: RegrasPrioridade, microarea: string | null, data = hojeLocal(), cidadaosSelecionados: string[] | null = null) {
   const existente = (await db.rotinas.where("data").equals(data).toArray()).find((item) => mesmaMicroarea(item.microarea, microarea));
   if (existente) return existente;
   const rotina: RotinaVisitas = { id: crypto.randomUUID(), data, microarea, meta, criadaEm: Date.now() };
-  const candidatos = candidatosParaAgenda(cidadaos, regras, microarea);
+  const candidatos = candidatosParaAgenda(cidadaos, regras, microarea, new Set(), meta);
   const selecionados = cidadaosSelecionados === null ? candidatos.slice(0, meta) : candidatos.filter((item) => cidadaosSelecionados.includes(item.cidadao.id)).slice(0, meta);
   const itens: ItemRotinaVisita[] = selecionados.map((item, indice) => ({ id: crypto.randomUUID(), rotinaId: rotina.id, cidadaoId: item.cidadao.id, ordem: indice + 1, status: "pendente", motivo: item.motivo, visitaId: null, substituiItemId: null, anotacoes: null, iniciadoEm: null, atualizadoEm: Date.now() }));
   await db.transaction("rw", db.rotinas, db.itensRotina, async () => { await db.rotinas.add(rotina); await db.itensRotina.bulkAdd(itens); });
