@@ -1,6 +1,6 @@
 import Papa from "papaparse";
 import { db } from "./acs-db";
-import { LISTAS_TEMATICAS, type Cidadao, type Importacao, type ListaTematica } from "./domain";
+import { LISTAS_TEMATICAS, type Cidadao, type Importacao, type ListaTematica, type RegistroVacinaBuscaAtiva } from "./domain";
 
 type LinhaCsv = Record<string, string | undefined>;
 
@@ -37,7 +37,14 @@ export function chaveImportacaoCidadao(linha: LinhaCsv): string | null {
   if (identificador) return `${identificador.length === 15 ? "cns" : "cpf"}:${identificador}`;
   const cns = normalizarIdentificador(normalizarTextoCsv(linha["CNS"]));
   if (cns) return `cns:${cns}`;
-  const nome = normalizarTextoCsv(linha["Nome"]);
+  const nome = normalizarTextoCsv(linha["Nome"]) ?? normalizarTextoCsv(linha["Nome do cidadão"]);
+  const nascimento = normalizarTextoCsv(linha["Data de nascimento"]);
+  if (!nome || !nascimento) return null;
+  return `nome:${nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ")}|${nascimento}`;
+}
+
+function chaveNomeNascimento(linha: LinhaCsv): string | null {
+  const nome = normalizarTextoCsv(linha["Nome"]) ?? normalizarTextoCsv(linha["Nome do cidadão"]);
   const nascimento = normalizarTextoCsv(linha["Data de nascimento"]);
   if (!nome || !nascimento) return null;
   return `nome:${nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ")}|${nascimento}`;
@@ -49,6 +56,7 @@ function endereco(linha: LinhaCsv): string | null {
 }
 
 function listaNoArquivo(texto: string): ListaTematica | null {
+  if (texto.split(/\r?\n/).some((item) => item.includes("RELATÓRIO DE BUSCA ATIVA DE VACINAÇÃO"))) return "Busca ativa de vacinação";
   if (texto.split(/\r?\n/).some((item) => item.trim() === "Acompanhamento de cidadãos vinculados")) return "Acompanhamento de cidadãos vinculados";
   const linha = texto.split(/\r?\n/).find((item) => item.startsWith("Lista temática;"));
   const valor = linha?.split(";").slice(1).join(";").trim() ?? "";
@@ -61,8 +69,13 @@ function microareaNoArquivo(texto: string): string | null {
   return microarea?.toLowerCase() === "todas" ? null : microarea;
 }
 
+function filtroNoArquivo(texto: string, rotulo: string): string | null {
+  const linha = texto.split(/\r?\n/).find((item) => item.startsWith(`${rotulo};`));
+  return normalizarTextoCsv(linha?.split(";").slice(1).join(";"));
+}
+
 function dadosAposCabecalho(texto: string): string {
-  const inicio = texto.search(/(^|\n)(Nome;|Nome equipe;)/);
+  const inicio = texto.search(/(^|\n)(Nome;|Nome equipe;|Nome do cidadão;)/);
   if (inicio < 0) throw new Error("Não foi localizado o cabeçalho de cidadãos no CSV. Exporte um relatório do PEC/e-SUS.");
   const cabecalho = texto.indexOf(texto.slice(inicio).startsWith("\n") ? "\n" : "Nome", inicio);
   return texto.slice(cabecalho === inicio ? inicio : cabecalho + 1);
@@ -72,12 +85,13 @@ function valoresBase(linha: LinhaCsv): Partial<Cidadao> {
   const identificador = normalizarIdentificador(normalizarTextoCsv(linha["CPF"]) ?? normalizarTextoCsv(linha["CPF/CNS"]));
   const telefone = normalizarTextoCsv(linha["Telefone de contato"]) ?? normalizarTextoCsv(linha["Telefone celular"]) ?? normalizarTextoCsv(linha["Telefone residencial"]);
   return {
-    nome: normalizarTextoCsv(linha["Nome"]) ?? "Cidadão sem nome",
+    nome: normalizarTextoCsv(linha["Nome"]) ?? normalizarTextoCsv(linha["Nome do cidadão"]) ?? "Cidadão sem nome",
     dataNascimento: normalizarTextoCsv(linha["Data de nascimento"]),
     idadeStr: normalizarTextoCsv(linha["Idade"]),
     sexo: normalizarTextoCsv(linha["Sexo"]),
     racaCor: normalizarTextoCsv(linha["Sexo, identidade de gênero e raça/cor"]),
     identidadeGenero: normalizarTextoCsv(linha["Identidade de gênero"]),
+    condicaoGestacional: normalizarTextoCsv(linha["Condição"]),
     cpf: linha["CPF/CNS"] ? (identificador?.length === 11 ? identificador : null) : normalizarIdentificador(normalizarTextoCsv(linha["CPF"])),
     cns: linha["CPF/CNS"] ? (identificador?.length === 15 ? identificador : null) : normalizarIdentificador(normalizarTextoCsv(linha["CNS"])),
     microarea: normalizarTextoCsv(linha["Microárea"]),
@@ -215,6 +229,18 @@ function aplicarLista(base: Cidadao, linha: LinhaCsv, lista: ListaTematica): Cid
     proximo.exodontiasPermanentes = normalizarTextoCsv(linha["Exodontias de dentes realizadas (permanentes)"]);
     proximo.procedimentosOdontologicosPreventivos = normalizarTextoCsv(linha["Procedimentos odontológicos preventivos"]);
   }
+  if (lista === "Busca ativa de vacinação") {
+    const vacina: RegistroVacinaBuscaAtiva = {
+      grupoAlvo: normalizarTextoCsv(linha.__grupoAlvo),
+      faixaEtaria: normalizarTextoCsv(linha.__faixaEtaria),
+      status: normalizarTextoCsv(linha["Status da vacina"]),
+      imunobiologico: normalizarTextoCsv(linha["Imunobiológico"]),
+      dose: normalizarTextoCsv(linha["Dose"]),
+    };
+    const anteriores = base.vacinasBuscaAtiva ?? [];
+    const chaveVacina = (item: RegistroVacinaBuscaAtiva) => [item.grupoAlvo, item.faixaEtaria, item.status, item.imunobiologico, item.dose].join("|");
+    proximo.vacinasBuscaAtiva = Array.from(new Map([...anteriores, vacina].map((item) => [chaveVacina(item), item])).values());
+  }
   return proximo;
 }
 
@@ -239,6 +265,9 @@ export async function importarArquivo(arquivo: File): Promise<ResultadoImportaca
   if (!listaTematica) throw new Error("A lista temática não foi identificada. Importe um CSV exportado do relatório Acompanhamento de Condições de Saúde do PEC.");
   const microarea = microareaNoArquivo(texto);
   const parseado = Papa.parse<LinhaCsv>(dadosAposCabecalho(texto), { header: true, delimiter: ";", skipEmptyLines: "greedy" });
+  const grupoAlvo = filtroNoArquivo(texto, "Grupo-alvo");
+  const faixaEtaria = filtroNoArquivo(texto, "Faixa etária");
+  const linhas = parseado.data.map((linha) => ({ ...linha, __grupoAlvo: grupoAlvo ?? undefined, __faixaEtaria: faixaEtaria ?? undefined }));
   if (parseado.errors.length) throw new Error(`O arquivo possui um problema de leitura: ${parseado.errors[0]?.message ?? "erro desconhecido"}`);
 
   let novos = 0;
@@ -248,20 +277,24 @@ export async function importarArquivo(arquivo: File): Promise<ResultadoImportaca
 
   await db.transaction("rw", db.cidadaos, db.importacoes, async () => {
     const existentesDaLista = (await db.cidadaos.toArray()).filter((item) => item.fontes.includes(listaTematica));
-    const porChave = new Map((await db.cidadaos.toArray()).map((item) => [item.chave, item]));
+    const todosExistentes = await db.cidadaos.toArray();
+    const porChave = new Map(todosExistentes.map((item) => [item.chave, item]));
+    const porNomeNascimento = new Map(todosExistentes.filter((item) => item.dataNascimento).map((item) => [chaveNomeNascimento({ Nome: item.nome, "Data de nascimento": item.dataNascimento ?? undefined }), item]));
 
-    for (const linha of parseado.data) {
+    for (const linha of linhas) {
       const chave = chaveImportacaoCidadao(linha);
       if (!chave) {
         ignorados += 1;
         continue;
       }
       importados.add(chave);
-      const existente = porChave.get(chave);
+      const existente = porChave.get(chave) ?? (listaTematica === "Busca ativa de vacinação" ? porNomeNascimento.get(chaveNomeNascimento(linha) ?? "") : undefined);
       const consolidado = aplicarLista(existente ?? cidadaoNovo(chave), linha, listaTematica);
       if (existente) atualizados += 1;
       else novos += 1;
       porChave.set(chave, consolidado);
+      const chaveNome = chaveNomeNascimento(linha);
+      if (chaveNome) porNomeNascimento.set(chaveNome, consolidado);
       await db.cidadaos.put(consolidado);
     }
 
@@ -269,10 +302,10 @@ export async function importarArquivo(arquivo: File): Promise<ResultadoImportaca
       if (!importados.has(cidadao.chave)) await db.cidadaos.put({ ...limparCamposDaLista(cidadao, listaTematica), atualizadoEm: Date.now() });
     }
 
-    await db.importacoes.add({ id: crypto.randomUUID(), arquivo: arquivo.name, listaTematica, microarea, importadaEm: Date.now(), totalLinhas: parseado.data.length, atualizados, novos, ignorados });
+    await db.importacoes.add({ id: crypto.randomUUID(), arquivo: arquivo.name, listaTematica, microarea, importadaEm: Date.now(), totalLinhas: linhas.length, atualizados, novos, ignorados });
   });
 
-  return { arquivo: arquivo.name, listaTematica, microarea, totalLinhas: parseado.data.length, atualizados, novos, ignorados };
+  return { arquivo: arquivo.name, listaTematica, microarea, totalLinhas: linhas.length, atualizados, novos, ignorados };
 }
 
 export async function importarArquivos(arquivos: File[]): Promise<ResultadoImportacao[]> {

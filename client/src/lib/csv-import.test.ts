@@ -87,6 +87,21 @@ describe("normalização dos CSVs do PEC", () => {
     expect(ana).toMatchObject({ nome: "Ana da Silva", microarea: "06", endereco: "Rua A, 10", telefone: "(51) 99999-0000", equipeResponsavel: "TRES VENDAS", ineEquipe: "0000420085", dataUltimaAtualizacaoCadastral: "18/11/2026", origemCadastro: "CDS" });
   });
 
+  it("consolida vacinas atrasadas sem duplicar pessoa por CPF e CNS", async () => {
+    await Promise.all([db.cidadaos.clear(), db.importacoes.clear()]);
+    const cabecalho = "Nome do cidadão;Data de nascimento;Idade;Sexo;Identidade de gênero;CPF;CNS;Condição;Telefone celular;Microárea;Rua;Número;Bairro;Status da vacina;Imunobiológico;Dose";
+    const carga = `RELATÓRIO DE BUSCA ATIVA DE VACINAÇÃO\nGrupo-alvo;Gestantes/Puérperas\nFaixa etária;- até -\nStatus da vacina;Atrasada\n${cabecalho}\nAna Gestante;01/01/1995;31 anos;Feminino;-;123.456.789-00;-;Gestante;(51) 99999-0000;06;Rua A;1;Centro;Atrasada;Vacina dTpa adulto;D\nAna Gestante;01/01/1995;31 anos;Feminino;-;-;700000000000000;Gestante;(51) 99999-0000;06;Rua A;1;Centro;Atrasada;Vacina hepatite B;D3`;
+
+    await importarArquivo(arquivoCsvPec(carga, "vacinacao-gestantes.csv"));
+
+    const pessoas = await db.cidadaos.toArray();
+    expect(pessoas).toHaveLength(1);
+    expect(pessoas[0]).toMatchObject({ condicaoGestacional: "Gestante", vacinasBuscaAtiva: [
+      { grupoAlvo: "Gestantes/Puérperas", status: "Atrasada", imunobiologico: "Vacina dTpa adulto", dose: "D" },
+      { grupoAlvo: "Gestantes/Puérperas", status: "Atrasada", imunobiologico: "Vacina hepatite B", dose: "D3" },
+    ] });
+  });
+
   it("sinaliza no rastreador dois registros PEC com mesmo nome e nascimento, mesmo com CPF diferente", async () => {
     await Promise.all([db.cidadaos.clear(), db.importacoes.clear()]);
     const cabecalho = "Nome;Data de nascimento;CPF;CNS;Microárea;Rua;Número;Bairro";

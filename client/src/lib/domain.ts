@@ -8,9 +8,18 @@ export const LISTAS_TEMATICAS = [
   "Saúde da mulher",
   "Saúde bucal",
   "Acompanhamento de cidadãos vinculados",
+  "Busca ativa de vacinação",
 ] as const;
 
 export type ListaTematica = (typeof LISTAS_TEMATICAS)[number];
+
+export interface RegistroVacinaBuscaAtiva {
+  grupoAlvo: string | null;
+  faixaEtaria: string | null;
+  status: string | null;
+  imunobiologico: string | null;
+  dose: string | null;
+}
 
 export type TipoVisita = "Domiciliar" | "Busca ativa" | "Acompanhamento" | "Atualização cadastral";
 
@@ -23,6 +32,7 @@ export interface Cidadao {
   sexo: string | null;
   racaCor?: string | null;
   identidadeGenero?: string | null;
+  condicaoGestacional?: string | null;
   cpf: string | null;
   cns: string | null;
   microarea: string | null;
@@ -121,6 +131,7 @@ export interface Cidadao {
   escovacaoSupervisionada?: string | null;
   exodontiasPermanentes?: string | null;
   procedimentosOdontologicosPreventivos?: string | null;
+  vacinasBuscaAtiva?: RegistroVacinaBuscaAtiva[];
   fontes: ListaTematica[];
   atualizadoEm: number;
 }
