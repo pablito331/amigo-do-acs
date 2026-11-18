@@ -78,6 +78,19 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
+      <nav className="sticky top-0 z-40 flex overflow-x-auto border-b border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur lg:hidden" aria-label="Navegação móvel">
+        {navegacao.map((item) => {
+          const Icone = item.icone;
+          const ativo = localizacao === item.caminho;
+          return (
+            <button key={item.caminho} onClick={() => navegar(item.caminho)} className={`flex min-w-[72px] shrink-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-semibold ${ativo ? "bg-[#eaf3ff] text-[#0757a5]" : "text-slate-500"}`}>
+              <Icone className="h-5 w-5" />
+              <span className="truncate">{item.rotulo}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       <div className="mx-auto flex max-w-[1600px]">
         <aside className="sticky top-0 hidden h-[calc(100vh-113px)] w-[250px] shrink-0 overflow-y-auto border-r border-[#d9e2ef] bg-white lg:block">
           <nav className="px-3 py-5" aria-label="Navegação principal">
@@ -126,18 +139,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur lg:hidden" aria-label="Navegação móvel">
-        {navegacao.map((item) => {
-          const Icone = item.icone;
-          const ativo = localizacao === item.caminho;
-          return (
-            <button key={item.caminho} onClick={() => navegar(item.caminho)} className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg py-1.5 text-[10px] font-semibold ${ativo ? "text-[#0757a5]" : "text-slate-500"}`}>
-              <Icone className="h-5 w-5" />
-              <span className="truncate">{item.rotulo}</span>
-            </button>
-          );
-        })}
-      </nav>
     </div>
   );
 }
