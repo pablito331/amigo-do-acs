@@ -33,8 +33,8 @@ export function normalizarIdentificador(valor: string | null): string | null {
 }
 
 export function chaveImportacaoCidadao(linha: LinhaCsv): string | null {
-  const cpf = normalizarIdentificador(normalizarTextoCsv(linha["CPF"]));
-  if (cpf) return `cpf:${cpf}`;
+  const identificador = normalizarIdentificador(normalizarTextoCsv(linha["CPF"]) ?? normalizarTextoCsv(linha["CPF/CNS"]));
+  if (identificador) return `${identificador.length === 15 ? "cns" : "cpf"}:${identificador}`;
   const cns = normalizarIdentificador(normalizarTextoCsv(linha["CNS"]));
   if (cns) return `cns:${cns}`;
   const nome = normalizarTextoCsv(linha["Nome"]);
@@ -49,6 +49,7 @@ function endereco(linha: LinhaCsv): string | null {
 }
 
 function listaNoArquivo(texto: string): ListaTematica | null {
+  if (texto.split(/\r?\n/).some((item) => item.trim() === "Acompanhamento de cidadãos vinculados")) return "Acompanhamento de cidadãos vinculados";
   const linha = texto.split(/\r?\n/).find((item) => item.startsWith("Lista temática;"));
   const valor = linha?.split(";").slice(1).join(";").trim() ?? "";
   return (LISTAS_TEMATICAS as readonly string[]).includes(valor) ? (valor as ListaTematica) : null;
@@ -56,27 +57,36 @@ function listaNoArquivo(texto: string): ListaTematica | null {
 
 function microareaNoArquivo(texto: string): string | null {
   const linha = texto.split(/\r?\n/).find((item) => item.startsWith("Microárea(s);"));
-  return normalizarTextoCsv(linha?.split(";").slice(1).join(";"));
+  const microarea = normalizarTextoCsv(linha?.split(";").slice(1).join(";"));
+  return microarea?.toLowerCase() === "todas" ? null : microarea;
 }
 
 function dadosAposCabecalho(texto: string): string {
-  const inicio = texto.search(/(^|\n)Nome;/);
-  if (inicio < 0) throw new Error("Não foi localizado o cabeçalho 'Nome' no CSV. Exporte o relatório analítico do PEC/e-SUS.");
-  return texto.slice(texto.indexOf("Nome;", inicio));
+  const inicio = texto.search(/(^|\n)(Nome;|Nome equipe;)/);
+  if (inicio < 0) throw new Error("Não foi localizado o cabeçalho de cidadãos no CSV. Exporte um relatório do PEC/e-SUS.");
+  const cabecalho = texto.indexOf(texto.slice(inicio).startsWith("\n") ? "\n" : "Nome", inicio);
+  return texto.slice(cabecalho === inicio ? inicio : cabecalho + 1);
 }
 
 function valoresBase(linha: LinhaCsv): Partial<Cidadao> {
+  const identificador = normalizarIdentificador(normalizarTextoCsv(linha["CPF"]) ?? normalizarTextoCsv(linha["CPF/CNS"]));
+  const telefone = normalizarTextoCsv(linha["Telefone de contato"]) ?? normalizarTextoCsv(linha["Telefone celular"]) ?? normalizarTextoCsv(linha["Telefone residencial"]);
   return {
     nome: normalizarTextoCsv(linha["Nome"]) ?? "Cidadão sem nome",
     dataNascimento: normalizarTextoCsv(linha["Data de nascimento"]),
     idadeStr: normalizarTextoCsv(linha["Idade"]),
     sexo: normalizarTextoCsv(linha["Sexo"]),
     racaCor: normalizarTextoCsv(linha["Sexo, identidade de gênero e raça/cor"]),
-    cpf: normalizarIdentificador(normalizarTextoCsv(linha["CPF"])),
-    cns: normalizarIdentificador(normalizarTextoCsv(linha["CNS"])),
+    identidadeGenero: normalizarTextoCsv(linha["Identidade de gênero"]),
+    cpf: linha["CPF/CNS"] ? (identificador?.length === 11 ? identificador : null) : normalizarIdentificador(normalizarTextoCsv(linha["CPF"])),
+    cns: linha["CPF/CNS"] ? (identificador?.length === 15 ? identificador : null) : normalizarIdentificador(normalizarTextoCsv(linha["CNS"])),
     microarea: normalizarTextoCsv(linha["Microárea"]),
-    telefone: normalizarTextoCsv(linha["Telefone de contato"]) ?? normalizarTextoCsv(linha["Telefone celular"]) ?? normalizarTextoCsv(linha["Telefone residencial"]),
-    endereco: endereco(linha),
+    telefone,
+    endereco: endereco(linha) ?? normalizarTextoCsv(linha["Endereço"]),
+    equipeResponsavel: normalizarTextoCsv(linha["Nome equipe"]),
+    ineEquipe: normalizarTextoCsv(linha["INE equipe"]),
+    origemCadastro: normalizarTextoCsv(linha["Origem"]),
+    dataUltimaAtualizacaoCadastral: normalizarTextoCsv(linha["Última atualização cadastral"]),
     diasUltimoAtendimentoMedico: numeroCsv(linha["Dias desde o último atendimento médico"]),
     mesesUltimoAtendimentoMedico: numeroCsv(linha["Meses desde o último atendimento médico"]),
     diasUltimoAtendimentoEnfermagem: numeroCsv(linha["Dias desde o último atendimento de enfermagem"]),

@@ -7,6 +7,7 @@ export const LISTAS_TEMATICAS = [
   "Hipertensão",
   "Saúde da mulher",
   "Saúde bucal",
+  "Acompanhamento de cidadãos vinculados",
 ] as const;
 
 export type ListaTematica = (typeof LISTAS_TEMATICAS)[number];
@@ -21,11 +22,16 @@ export interface Cidadao {
   idadeStr: string | null;
   sexo: string | null;
   racaCor?: string | null;
+  identidadeGenero?: string | null;
   cpf: string | null;
   cns: string | null;
   microarea: string | null;
   telefone: string | null;
   endereco: string | null;
+  equipeResponsavel?: string | null;
+  ineEquipe?: string | null;
+  origemCadastro?: string | null;
+  dataUltimaAtualizacaoCadastral?: string | null;
   diasUltimoAtendimentoMedico: number | null;
   mesesUltimoAtendimentoMedico: number | null;
   diasUltimoAtendimentoEnfermagem: number | null;

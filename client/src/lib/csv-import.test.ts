@@ -74,6 +74,19 @@ describe("normalização dos CSVs do PEC", () => {
     expect(maria).toMatchObject({ isGestante: true, dataDum: "01/09/2026", igSemanas: "9 semanas e 3 dias", qtdConsultasPreNatal: 1 });
   });
 
+  it("importa o relatório de acompanhamento de cidadãos vinculados e atualiza cadastro", async () => {
+    await Promise.all([db.cidadaos.clear(), db.importacoes.clear()]);
+    const cabecalho = "Nome equipe;INE equipe;Microárea;Endereço;CPF/CNS;Nome;Idade;Sexo;Identidade de gênero;Data de nascimento;Telefone celular;Telefone residencial;Telefone de contato;Última atualização cadastral;Origem";
+    const carga = `e-SUS - Atenção Primária\nAcompanhamento de cidadãos vinculados\nFILTROS\nEquipe responsável;TRES VENDAS, 0000420085\nMicroárea(s);Todas\n${cabecalho}\nTRES VENDAS;0000420085;06;Rua A, 10;123.456.789-00;Ana da Silva;30 anos;Feminino;-;01/01/1996;(51) 99999-0000;-;-;18/11/2026;CDS`;
+
+    const resultado = await importarArquivo(arquivoCsvPec(carga, "vinculados.csv"));
+
+    expect(resultado.listaTematica).toBe("Acompanhamento de cidadãos vinculados");
+    expect(resultado.microarea).toBeNull();
+    const ana = await db.cidadaos.where("cpf").equals("12345678900").first();
+    expect(ana).toMatchObject({ nome: "Ana da Silva", microarea: "06", endereco: "Rua A, 10", telefone: "(51) 99999-0000", equipeResponsavel: "TRES VENDAS", ineEquipe: "0000420085", dataUltimaAtualizacaoCadastral: "18/11/2026", origemCadastro: "CDS" });
+  });
+
   it("sinaliza no rastreador dois registros PEC com mesmo nome e nascimento, mesmo com CPF diferente", async () => {
     await Promise.all([db.cidadaos.clear(), db.importacoes.clear()]);
     const cabecalho = "Nome;Data de nascimento;CPF;CNS;Microárea;Rua;Número;Bairro";
