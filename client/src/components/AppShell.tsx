@@ -16,6 +16,7 @@ import { type ReactNode, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
 import { db, obterConfiguracoes, salvarConfiguracoes } from "@/lib/acs-db";
 import type { Cidadao } from "@/lib/domain";
+import { FILTRO_SEM_MICROAREA } from "@/lib/microarea";
 
 const navegacao = [
   { caminho: "/", rotulo: "Painel", descricao: "Visão da microárea", icone: BarChart3 },
@@ -132,7 +133,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 <ChevronRight className="h-4 w-4 text-slate-400" />
                 <span className="font-semibold text-slate-700">{titulo}</span>
               </div>
-              <div className="flex flex-wrap items-center justify-end gap-3"><label className="flex items-center gap-2 rounded-lg border border-[#bdd2eb] bg-[#f7fbff] px-2.5 py-1.5 text-xs font-semibold text-[#0757a5]"><Filter className="h-3.5 w-3.5" /><span className="hidden sm:inline">Microárea mestre</span><select aria-label="Filtro mestre de microárea" value={configuracoes?.microareaAtiva ?? ""} onChange={(event) => void alterarMicroarea(event.target.value)} className="max-w-32 bg-transparent text-xs font-bold outline-none"><option value="">Todas</option>{microareas.map((microarea) => <option key={microarea} value={microarea}>Microárea {microarea}</option>)}</select></label><div className="flex items-center gap-2 text-xs font-medium text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" />Pronto para trabalhar offline</div></div>
+              <div className="flex flex-wrap items-center justify-end gap-3"><label className="flex items-center gap-2 rounded-lg border border-[#bdd2eb] bg-[#f7fbff] px-2.5 py-1.5 text-xs font-semibold text-[#0757a5]"><Filter className="h-3.5 w-3.5" /><span className="hidden sm:inline">Microárea mestre</span><select aria-label="Filtro mestre de microárea" value={configuracoes?.microareaAtiva ?? ""} onChange={(event) => void alterarMicroarea(event.target.value)} className="max-w-44 bg-transparent text-xs font-bold outline-none"><option value="">Todas (inclui não vinculados)</option>{microareas.map((microarea) => <option key={microarea} value={microarea}>Microárea {microarea}</option>)}<option value={FILTRO_SEM_MICROAREA}>Sem microárea / não vinculado</option></select></label><div className="flex items-center gap-2 text-xs font-medium text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" />Pronto para trabalhar offline</div></div>
             </div>
           </div>
           <div className="px-4 py-6 sm:px-7 sm:py-8">{children}</div>
