@@ -1,0 +1,88 @@
+import { mesesDesde } from "./date-utils";
+import type { Cidadao, Visita } from "./domain";
+import { mesmaMicroarea } from "./microarea";
+
+export type PeriodoRelatorio = "semana" | "mes" | "personalizado";
+export type TipoBuscaAtiva = "vacinas" | "consultas" | "hemoglobina" | "pes" | "hipertensao" | "preventivo" | "gestantes" | "puericultura" | "atualizacao";
+
+export interface FaixaPeriodo {
+  inicio: string;
+  fim: string;
+}
+
+export interface RankingMicroarea {
+  microarea: string;
+  visitas: number;
+  concluidas: number;
+  ausencias: number;
+  cidadaosUnicos: number;
+}
+
+export interface ItemBuscaAtiva {
+  cidadao: Cidadao;
+  motivo: string;
+}
+
+export function dataHoje(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function faixaDaSemana(referencia = new Date()): FaixaPeriodo {
+  const data = new Date(referencia.getFullYear(), referencia.getMonth(), referencia.getDate());
+  const dia = data.getDay();
+  const distanciaSegunda = dia === 0 ? 6 : dia - 1;
+  const inicio = new Date(data);
+  inicio.setDate(data.getDate() - distanciaSegunda);
+  const fim = new Date(inicio);
+  fim.setDate(inicio.getDate() + 6);
+  return { inicio: paraIso(inicio), fim: paraIso(fim) };
+}
+
+export function faixaDoMes(referencia = new Date()): FaixaPeriodo {
+  return {
+    inicio: paraIso(new Date(referencia.getFullYear(), referencia.getMonth(), 1)),
+    fim: paraIso(new Date(referencia.getFullYear(), referencia.getMonth() + 1, 0)),
+  };
+}
+
+export function paraIso(data: Date): string {
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}-${String(data.getDate()).padStart(2, "0")}`;
+}
+
+export function visitasNoPeriodo(visitas: Visita[], cidadaos: Cidadao[], faixa: FaixaPeriodo, microarea: string | null): Visita[] {
+  const ids = new Set(cidadaos.filter((item) => mesmaMicroarea(item.microarea, microarea)).map((item) => item.id));
+  return visitas.filter((item) => ids.has(item.cidadaoId) && item.data >= faixa.inicio && item.data <= faixa.fim);
+}
+
+export function rankingPorMicroarea(visitas: Visita[], cidadaos: Cidadao[], faixa: FaixaPeriodo): RankingMicroarea[] {
+  const cidadaoPorId = new Map(cidadaos.map((item) => [item.id, item]));
+  const grupos = new Map<string, Visita[]>();
+  for (const visita of visitas) {
+    if (visita.data < faixa.inicio || visita.data > faixa.fim) continue;
+    const microarea = cidadaoPorId.get(visita.cidadaoId)?.microarea ?? "Sem microárea / não vinculado";
+    grupos.set(microarea, [...(grupos.get(microarea) ?? []), visita]);
+  }
+  return Array.from(grupos.entries()).map(([microarea, itens]: [string, Visita[]]) => ({
+    microarea,
+    visitas: itens.length,
+    concluidas: itens.filter((item) => item.situacao === "concluida").length,
+    ausencias: itens.filter((item) => item.situacao === "ausente").length,
+    cidadaosUnicos: new Set(itens.map((item) => item.cidadaoId)).size,
+  })).sort((a, b) => b.concluidas - a.concluidas || b.visitas - a.visitas || a.microarea.localeCompare(b.microarea, "pt-BR", { numeric: true }));
+}
+
+export function buscarAtivos(cidadaos: Cidadao[], tipo: TipoBuscaAtiva, referencia = new Date(), microarea: string | null = null): ItemBuscaAtiva[] {
+  return cidadaos.filter((item) => mesmaMicroarea(item.microarea, microarea)).flatMap((cidadao) => {
+    let motivo: string | null = null;
+    if (tipo === "vacinas" && (cidadao.vacinasBuscaAtiva ?? []).some((vacina) => /atrasad/i.test(vacina.status ?? ""))) motivo = "Vacina atrasada no relatório de busca ativa";
+    if (tipo === "consultas" && [cidadao.mesesUltimoAtendimentoMedico, cidadao.mesesUltimoAtendimentoEnfermagem, cidadao.mesesUltimoAtendimentoOdontologico].some((meses) => meses === null || meses >= 6)) motivo = "Consulta médica, de enfermagem ou odontológica sem recência";
+    if (tipo === "hemoglobina" && cidadao.isDiabetico && (cidadao.dataUltimaHemoglobinaGlicada === null || (mesesDesde(cidadao.dataUltimaHemoglobinaGlicada, referencia) ?? 99) > 6)) motivo = "Hemoglobina glicada ausente ou há mais de 6 meses";
+    if (tipo === "pes" && cidadao.isDiabetico && !cidadao.avaliacaoPesDiabetes) motivo = "Avaliação dos pés não informada para pessoa com diabetes";
+    if (tipo === "hipertensao" && cidadao.isHipertenso && (cidadao.dataUltimaConsultaHipertensao === null || (mesesDesde(cidadao.dataUltimaConsultaHipertensao, referencia) ?? 99) > 6)) motivo = "Consulta de hipertensão ausente ou há mais de 6 meses";
+    if (tipo === "preventivo" && cidadao.isMulher && (cidadao.examePreventivoUltimaAvaliacao === null || (mesesDesde(cidadao.examePreventivoUltimaAvaliacao, referencia) ?? 99) > 36)) motivo = "Preventivo ausente ou há mais de 36 meses";
+    if (tipo === "gestantes" && cidadao.isGestante && (cidadao.qtdConsultasPreNatal === null || cidadao.qtdConsultasPreNatal < Math.max(1, Math.floor(Number(cidadao.igSemanas ?? 0) / 4)))) motivo = "Pré-natal abaixo do acompanhamento esperado";
+    if (tipo === "puericultura" && (cidadao.isCrianca || Number(cidadao.idadeStr) < 2) && cidadao.qtdConsultasAte24Meses !== null && (cidadao.qtdConsultasAte24Meses ?? 0) < 9) motivo = "Menos de 9 consultas de puericultura até 24 meses";
+    if (tipo === "atualizacao" && (!cidadao.microarea || !cidadao.endereco || !cidadao.telefone)) motivo = "Cadastro sem microárea, endereço ou telefone completo";
+    return motivo ? [{ cidadao, motivo }] : [];
+  }).sort((a, b) => a.cidadao.nome.localeCompare(b.cidadao.nome, "pt-BR"));
+}

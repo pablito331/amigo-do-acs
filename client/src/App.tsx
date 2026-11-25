@@ -11,8 +11,9 @@ import Cidadaos from "./pages/Cidadaos";
 import Home from "./pages/Home";
 import Importar from "./pages/Importar";
 import Indicadores from "./pages/Indicadores";
-import Rotina from "./pages/Rotina";
-import Sobre from "./pages/Sobre";
+import Rotina from "@/pages/Rotina";
+import Relatorios from "@/pages/Relatorios";
+import Sobre from "@/pages/Sobre";
 
 function Router() {
   return (
@@ -22,6 +23,7 @@ function Router() {
         <Route path={"/indicadores"} component={Indicadores} />
         <Route path={"/cidadaos"} component={Cidadaos} />
         <Route path={"/rotina"} component={Rotina} />
+        <Route path={"/relatorios"} component={Relatorios} />
         <Route path={"/importar"} component={Importar} />
         <Route path={"/backup"} component={Backup} />
         <Route path={"/ajustes"} component={Ajustes} />
