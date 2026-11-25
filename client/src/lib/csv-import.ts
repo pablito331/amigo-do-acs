@@ -56,11 +56,14 @@ function endereco(linha: LinhaCsv): string | null {
 }
 
 function listaNoArquivo(texto: string): ListaTematica | null {
-  if (texto.split(/\r?\n/).some((item) => item.includes("RELATÓRIO DE BUSCA ATIVA DE VACINAÇÃO"))) return "Busca ativa de vacinação";
-  if (texto.split(/\r?\n/).some((item) => item.trim() === "Acompanhamento de cidadãos vinculados")) return "Acompanhamento de cidadãos vinculados";
-  const linha = texto.split(/\r?\n/).find((item) => item.startsWith("Lista temática;"));
+  const linhas = texto.split(/\r?\n/);
+  const semAcentos = (valor: string) => valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleUpperCase("pt-BR");
+  if (linhas.some((item) => semAcentos(item).includes("RELATORIO DE BUSCA ATIVA DE VACINACAO") || semAcentos(item).includes("BUSCA ATIVA DE VACINACAO"))) return "Busca ativa de vacinação";
+  if (linhas.some((item) => semAcentos(item).includes("ACOMPANHAMENTO DE CIDADAOS VINCULADOS"))) return "Acompanhamento de cidadãos vinculados";
+  const linha = linhas.find((item) => semAcentos(item).startsWith("LISTA TEMATICA;"));
   const valor = linha?.split(";").slice(1).join(";").trim() ?? "";
-  return (LISTAS_TEMATICAS as readonly string[]).includes(valor) ? (valor as ListaTematica) : null;
+  const listaEncontrada = (LISTAS_TEMATICAS as readonly string[]).find((lista) => semAcentos(lista) === semAcentos(valor));
+  return (listaEncontrada as ListaTematica | undefined) ?? null;
 }
 
 function microareaNoArquivo(texto: string): string | null {
@@ -75,10 +78,13 @@ function filtroNoArquivo(texto: string, rotulo: string): string | null {
 }
 
 function dadosAposCabecalho(texto: string): string {
-  const inicio = texto.search(/(^|\n)(Nome;|Nome equipe;|Nome do cidadão;)/);
-  if (inicio < 0) throw new Error("Não foi localizado o cabeçalho de cidadãos no CSV. Exporte um relatório do PEC/e-SUS.");
-  const cabecalho = texto.indexOf(texto.slice(inicio).startsWith("\n") ? "\n" : "Nome", inicio);
-  return texto.slice(cabecalho === inicio ? inicio : cabecalho + 1);
+  const linhas = texto.split(/\r?\n/);
+  const indice = linhas.findIndex((linha) => {
+    const normalizada = linha.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+    return normalizada.startsWith("nome;") || normalizada.startsWith("nome equipe;") || normalizada.startsWith("nome do cidadao;");
+  });
+  if (indice < 0) throw new Error("Não foi localizado o cabeçalho de cidadãos no CSV. Exporte um relatório do PEC/e-SUS.");
+  return linhas.slice(indice).join("\n");
 }
 
 function valoresBase(linha: LinhaCsv): Partial<Cidadao> {
