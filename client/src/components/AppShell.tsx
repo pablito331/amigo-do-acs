@@ -54,7 +54,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#f4f6fa] text-[#1d2939]">
       <div className="h-1.5 bg-[#f28c28]" />
-      <header className="bg-[#082b59] text-white">
+      <header className="bg-[#082b59] text-white print:hidden">
         <div className="mx-auto flex h-9 max-w-[1600px] items-center justify-between px-4 text-[11px] font-semibold tracking-[0.08em] sm:px-6">
           <span className="opacity-90">AMIGO DO ACS</span>
           <div className="flex items-center gap-2 text-blue-100">
@@ -81,7 +81,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <nav className="sticky top-0 z-40 flex overflow-x-auto border-b border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur lg:hidden" aria-label="Navegação móvel">
+      <nav className="sticky top-0 z-40 flex overflow-x-auto border-b border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur lg:hidden print:hidden" aria-label="Navegação móvel">
         {navegacao.map((item) => {
           const Icone = item.icone;
           const ativo = localizacao === item.caminho;
@@ -95,7 +95,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </nav>
 
       <div className="mx-auto flex max-w-[1600px]">
-        <aside className="sticky top-0 hidden h-[calc(100vh-113px)] w-[250px] shrink-0 overflow-y-auto border-r border-[#d9e2ef] bg-white lg:block">
+        <aside className="sticky top-0 hidden h-[calc(100vh-113px)] w-[250px] shrink-0 overflow-y-auto border-r border-[#d9e2ef] bg-white lg:block print:hidden">
           <nav className="px-3 py-5" aria-label="Navegação principal">
             <p className="px-3 pb-3 text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">Área de trabalho</p>
             <div className="space-y-1">
@@ -128,7 +128,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         <main className="min-w-0 flex-1">
-          <div className="border-b border-[#d9e2ef] bg-white">
+          <div className="border-b border-[#d9e2ef] bg-white print:hidden">
             <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-7">
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-medium text-[#0757a5]">Início</span>
