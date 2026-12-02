@@ -147,4 +147,10 @@
   .relatorio-marca-dagua { display: block; position: fixed; inset: 38% 0 auto; z-index: 0; transform: rotate(-28deg); text-align: center; font-size: 72px; font-weight: 900; letter-spacing: 0.16em; color: #0757a5; opacity: 0.055; pointer-events: none; }
   .relatorio-imprimivel > *:not(.relatorio-marca-dagua) { position: relative; z-index: 1; }
   .relatorio-imprimivel section { break-inside: avoid; }
+  .relatorio-imprimivel table { border-collapse: collapse; }
+  .relatorio-imprimivel thead { display: table-header-group; }
+  .relatorio-imprimivel tr { break-inside: avoid; }
+  .relatorio-imprimivel .relatorio-resumo-print { background: #f8fafc !important; border-color: #cbd5e1 !important; }
+  .relatorio-rodape { margin-top: 18mm !important; }
+  .relatorio-rodape::after { content: "  ·  Página " counter(page); }
 }
