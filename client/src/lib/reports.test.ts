@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscarAtivos, rankingPorMicroarea, visitasNoPeriodo } from "./reports";
+import { buscarAtivos, rankingPorMicroarea, rankingVisitasPec, visitasNoPeriodo } from "./reports";
 import type { Cidadao, Visita } from "./domain";
 
 const cidadao = (id: string, microarea: string | null, extras: Partial<Cidadao> = {}) => ({
@@ -19,6 +19,19 @@ describe("relatórios locais", () => {
     const pessoas = [cidadao("a", "06"), cidadao("b", "06")];
     const ranking = rankingPorMicroarea([visita("1", "a", "2026-11-03"), visita("2", "a", "2026-11-03", "ausente"), visita("3", "b", "2026-11-04")], pessoas, { inicio: "2026-11-01", fim: "2026-11-30" });
     expect(ranking[0]).toMatchObject({ microarea: "06", visitas: 3, concluidas: 2, ausencias: 1, cidadaosUnicos: 2 });
+  });
+
+  it("gera ranking PEC pela recência e não pelas visitas manuais", () => {
+    const pessoas = [
+      cidadao("a", "06", { diasUltimaVisitaDomiciliar: 3 }),
+      cidadao("b", "06", { diasUltimaVisitaDomiciliar: 20 }),
+      cidadao("c", "07", { diasUltimaVisitaDomiciliar: null, mesesUltimaVisitaDomiciliar: null }),
+    ];
+    const ranking = rankingVisitasPec(pessoas, { inicio: "2026-12-01", fim: "2026-12-07" });
+    expect(ranking).toEqual([
+      expect.objectContaining({ microarea: "06", cidadaosComVisitaPec: 1, semRecencia: 0 }),
+      expect.objectContaining({ microarea: "07", cidadaosComVisitaPec: 0, semRecencia: 1 }),
+    ]);
   });
 
   it("gera flag nominal para vacina atrasada", () => {

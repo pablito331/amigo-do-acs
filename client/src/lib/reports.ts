@@ -18,6 +18,13 @@ export interface RankingMicroarea {
   cidadaosUnicos: number;
 }
 
+export interface RankingVisitasPec {
+  microarea: string;
+  cidadaosComVisitaPec: number;
+  semRecencia: number;
+  maiorAtrasoDias: number | null;
+}
+
 export interface ItemBuscaAtiva {
   cidadao: Cidadao;
   motivo: string;
@@ -69,6 +76,24 @@ export function rankingPorMicroarea(visitas: Visita[], cidadaos: Cidadao[], faix
     ausencias: itens.filter((item) => item.situacao === "ausente").length,
     cidadaosUnicos: new Set(itens.map((item) => item.cidadaoId)).size,
   })).sort((a, b) => b.concluidas - a.concluidas || b.visitas - a.visitas || a.microarea.localeCompare(b.microarea, "pt-BR", { numeric: true }));
+}
+
+/** Ranking baseado exclusivamente na recência importada dos relatórios do PEC. */
+export function rankingVisitasPec(cidadaos: Cidadao[], faixa: FaixaPeriodo): RankingVisitasPec[] {
+  const inicio = new Date(`${faixa.inicio}T12:00:00`);
+  const fim = new Date(`${faixa.fim}T12:00:00`);
+  const janelaDias = Math.max(1, Math.round((fim.getTime() - inicio.getTime()) / 86_400_000) + 1);
+  const grupos = new Map<string, Cidadao[]>();
+  for (const cidadao of cidadaos) {
+    const microarea = cidadao.microarea ?? "Sem microárea / não vinculado";
+    grupos.set(microarea, [...(grupos.get(microarea) ?? []), cidadao]);
+  }
+  return Array.from(grupos.entries()).map(([microarea, pessoas]) => {
+    const comRecencia = pessoas.filter((item) => item.diasUltimaVisitaDomiciliar !== null || item.mesesUltimaVisitaDomiciliar !== null);
+    const comVisitaNoPeriodo = comRecencia.filter((item) => (item.diasUltimaVisitaDomiciliar ?? (item.mesesUltimaVisitaDomiciliar ?? 0) * 30) <= janelaDias);
+    const atrasos = comRecencia.map((item) => item.diasUltimaVisitaDomiciliar ?? (item.mesesUltimaVisitaDomiciliar ?? 0) * 30);
+    return { microarea, cidadaosComVisitaPec: comVisitaNoPeriodo.length, semRecencia: pessoas.length - comRecencia.length, maiorAtrasoDias: atrasos.length ? Math.max(...atrasos) : null };
+  }).sort((a, b) => b.cidadaosComVisitaPec - a.cidadaosComVisitaPec || (b.maiorAtrasoDias ?? -1) - (a.maiorAtrasoDias ?? -1) || a.microarea.localeCompare(b.microarea, "pt-BR", { numeric: true }));
 }
 
 export function buscarAtivos(cidadaos: Cidadao[], tipo: TipoBuscaAtiva, referencia = new Date(), microarea: string | null = null): ItemBuscaAtiva[] {
