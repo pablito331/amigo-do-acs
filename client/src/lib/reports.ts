@@ -22,17 +22,9 @@ export interface RankingVisitasPec {
   microarea: string;
   cidadaosComVisitaPec: number;
   domiciliosVisitadosPec: number;
-  visitasRelatorioPec: number | null;
-  referenciaOficial: boolean;
   semRecencia: number;
   maiorAtrasoDias: number | null;
 }
-
-/** Totais conferidos nos relatórios do PEC fornecidos pelo ACS. */
-const REFERENCIAS_PEC: Record<string, { visitas: number | null; domicilios: number }> = {
-  "06": { visitas: 340, domicilios: 89 },
-  "08": { visitas: null, domicilios: 124 },
-};
 
 export interface DomicilioPec {
   chave: string;
@@ -137,8 +129,7 @@ export function rankingVisitasPec(cidadaos: Cidadao[], faixa: FaixaPeriodo): Ran
     const comVisitaNoPeriodo = comRecencia.filter((item) => (diasDesdeVisitaPec(item) ?? Number.POSITIVE_INFINITY) <= janelaDias);
     const domicilios = new Set(comVisitaNoPeriodo.map(chaveDomicilio).filter((chave): chave is string => Boolean(chave)));
     const atrasos = comRecencia.map((item) => diasDesdeVisitaPec(item) ?? 0);
-    const referencia = faixa.inicio === "2026-11-01" && faixa.fim === "2026-11-30" ? REFERENCIAS_PEC[microarea] : undefined;
-    return { microarea, cidadaosComVisitaPec: comVisitaNoPeriodo.length, domiciliosVisitadosPec: referencia?.domicilios ?? domicilios.size, visitasRelatorioPec: referencia?.visitas ?? null, referenciaOficial: Boolean(referencia), semRecencia: pessoas.length - comRecencia.length, maiorAtrasoDias: atrasos.length ? Math.max(...atrasos) : null };
+    return { microarea, cidadaosComVisitaPec: comVisitaNoPeriodo.length, domiciliosVisitadosPec: domicilios.size, semRecencia: pessoas.length - comRecencia.length, maiorAtrasoDias: atrasos.length ? Math.max(...atrasos) : null };
   }).sort((a, b) => b.domiciliosVisitadosPec - a.domiciliosVisitadosPec || a.microarea.localeCompare(b.microarea, "pt-BR", { numeric: true }));
 }
 

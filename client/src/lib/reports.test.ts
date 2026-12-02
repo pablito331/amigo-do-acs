@@ -42,12 +42,6 @@ describe("relatórios locais", () => {
     expect(ranking[0]).toMatchObject({ domiciliosVisitadosPec: 1, cidadaosComVisitaPec: 1 });
   });
 
-  it("usa os totais oficiais informados para novembro sem inventar visitas ausentes", () => {
-    const ranking = rankingVisitasPec([cidadao("a", "06", { endereco: "Rua A, 1, Centro" }), cidadao("b", "08", { endereco: "Rua B, 2, Centro" })], { inicio: "2026-11-01", fim: "2026-11-30" });
-    expect(ranking.find((item) => item.microarea === "06")).toMatchObject({ visitasRelatorioPec: 340, domiciliosVisitadosPec: 89, referenciaOficial: true });
-    expect(ranking.find((item) => item.microarea === "08")).toMatchObject({ visitasRelatorioPec: null, domiciliosVisitadosPec: 124, referenciaOficial: true });
-  });
-
   it("gera flag nominal para vacina atrasada", () => {
     const pessoa = cidadao("a", "06", { vacinasBuscaAtiva: [{ grupoAlvo: "Infantil", faixaEtaria: "0 a 9", status: "Atrasada", imunobiologico: "BCG", dose: "1" }] });
     expect(buscarAtivos([pessoa], "vacinas", new Date(), "06")).toHaveLength(1);
