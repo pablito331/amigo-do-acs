@@ -136,6 +136,16 @@ export interface Cidadao {
   atualizadoEm: number;
 }
 
+export interface HistoricoDomiciliosPec {
+  id: string;
+  competencia: string;
+  microarea: string;
+  domiciliosVisitados: number;
+  pessoasComRecencia: number;
+  semEnderecoValido: number;
+  geradoEm: number;
+}
+
 export interface Visita {
   id: string;
   cidadaoId: string;

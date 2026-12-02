@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import { CONFIGURACOES_PADRAO, normalizarRegrasPrioridade, type Cidadao, type ConfiguracoesLocais, type Importacao, type ItemRotinaVisita, type LembreteAgenda, type RotinaVisitas, type TarefaAtualizacaoPec, type Visita } from "./domain";
+import { CONFIGURACOES_PADRAO, normalizarRegrasPrioridade, type Cidadao, type ConfiguracoesLocais, type HistoricoDomiciliosPec, type Importacao, type ItemRotinaVisita, type LembreteAgenda, type RotinaVisitas, type TarefaAtualizacaoPec, type Visita } from "./domain";
 
 export class AmigoAcsDb extends Dexie {
   cidadaos!: Table<Cidadao, string>;
@@ -10,6 +10,7 @@ export class AmigoAcsDb extends Dexie {
   itensRotina!: Table<ItemRotinaVisita, string>;
   lembretes!: Table<LembreteAgenda, string>;
   tarefasPec!: Table<TarefaAtualizacaoPec, string>;
+  historicoDomiciliosPec!: Table<HistoricoDomiciliosPec, string>;
 
   constructor() {
     super("amigo-do-acs");
@@ -45,6 +46,17 @@ export class AmigoAcsDb extends Dexie {
       itensRotina: "id,rotinaId,cidadaoId,status,ordem",
       lembretes: "id,data,microarea,concluido,criadoEm",
       tarefasPec: "id,cidadaoId,concluida,criadaEm",
+    });
+    this.version(5).stores({
+      cidadaos: "id,&chave,nome,cpf,cns,microarea,*fontes,atualizadoEm",
+      visitas: "id,cidadaoId,data,criadaEm",
+      importacoes: "id,listaTematica,microarea,importadaEm",
+      configuracoes: "chave",
+      rotinas: "id,data,microarea,criadaEm",
+      itensRotina: "id,rotinaId,cidadaoId,status,ordem",
+      lembretes: "id,data,microarea,concluido,criadoEm",
+      tarefasPec: "id,cidadaoId,concluida,criadaEm",
+      historicoDomiciliosPec: "id,competencia,microarea,geradoEm",
     });
   }
 }

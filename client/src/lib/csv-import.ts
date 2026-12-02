@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import { db } from "./acs-db";
 import { LISTAS_TEMATICAS, type Cidadao, type Importacao, type ListaTematica, type RegistroVacinaBuscaAtiva } from "./domain";
+import { faixaDoMes, rankingVisitasPec } from "./reports";
 
 type LinhaCsv = Record<string, string | undefined>;
 
@@ -310,6 +311,20 @@ export async function importarArquivo(arquivo: File): Promise<ResultadoImportaca
 
     await db.importacoes.add({ id: crypto.randomUUID(), arquivo: arquivo.name, listaTematica, microarea, importadaEm: Date.now(), totalLinhas: linhas.length, atualizados, novos, ignorados });
   });
+
+  if (listaTematica === "Geral") {
+    const competencia = faixaDoMes().inicio.slice(0, 7);
+    const rankings = rankingVisitasPec(await db.cidadaos.toArray(), faixaDoMes());
+    await db.historicoDomiciliosPec.bulkPut(rankings.map((item) => ({
+      id: `${competencia}|${item.microarea}`,
+      competencia,
+      microarea: item.microarea,
+      domiciliosVisitados: item.domiciliosVisitadosPec,
+      pessoasComRecencia: item.cidadaosComVisitaPec,
+      semEnderecoValido: Math.max(0, item.cidadaosComVisitaPec - item.domiciliosVisitadosPec),
+      geradoEm: Date.now(),
+    })));
+  }
 
   return { arquivo: arquivo.name, listaTematica, microarea, totalLinhas: linhas.length, atualizados, novos, ignorados };
 }
