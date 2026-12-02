@@ -69,6 +69,8 @@ export interface Cidadao {
   qtdConsultasPreNatal: number | null;
   isHipertenso: boolean;
   isDiabetico: boolean;
+  isAcamado?: boolean;
+  isDomiciliado?: boolean;
   dataUltimaHemoglobinaGlicada: string | null;
   dataUltimaConsultaHipertensao: string | null;
   dataUltimaConsultaDiabetes: string | null;
@@ -93,6 +95,7 @@ export interface Cidadao {
   qtdVisitasPuerperio?: number | null;
   qtdConsultasPuerperio?: number | null;
   dataUltimaConsultaPuerperio?: string | null;
+  dataDesfechoGestacao?: string | null;
   qtdConsultasDiabetes?: number | null;
   valorUltimaHemoglobinaGlicada?: string | null;
   avaliacaoPesDiabetes?: string | null;

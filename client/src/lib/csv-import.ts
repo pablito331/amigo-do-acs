@@ -22,6 +22,11 @@ export function numeroCsv(valor: string | undefined): number | null {
   return Number.isFinite(resultado) ? resultado : null;
 }
 
+function booleanoCsv(...valores: Array<string | undefined>): boolean | undefined {
+  const presentes = valores.map(normalizarTextoCsv).filter((valor): valor is string => valor !== null);
+  return presentes.length ? presentes.some((valor) => /^(sim|s|true|1|yes)$/i.test(valor)) : undefined;
+}
+
 export function alturaEmCentimetros(valor: string | undefined): number | null {
   const medida = numeroCsv(valor);
   if (medida === null || medida <= 0) return null;
@@ -91,6 +96,8 @@ function dadosAposCabecalho(texto: string): string {
 function valoresBase(linha: LinhaCsv): Partial<Cidadao> {
   const identificador = normalizarIdentificador(normalizarTextoCsv(linha["CPF"]) ?? normalizarTextoCsv(linha["CPF/CNS"]));
   const telefone = normalizarTextoCsv(linha["Telefone de contato"]) ?? normalizarTextoCsv(linha["Telefone celular"]) ?? normalizarTextoCsv(linha["Telefone residencial"]);
+  const acamado = booleanoCsv(linha["Acamado"], linha["Pessoa acamada"], linha["Acamado/Domiciliado"]);
+  const domiciliado = booleanoCsv(linha["Domiciliado"], linha["Pessoa domiciliada"], linha["Acamado/Domiciliado"]);
   return {
     nome: normalizarTextoCsv(linha["Nome"]) ?? normalizarTextoCsv(linha["Nome do cidadão"]) ?? "Cidadão sem nome",
     dataNascimento: normalizarTextoCsv(linha["Data de nascimento"]),
@@ -124,6 +131,8 @@ function valoresBase(linha: LinhaCsv): Partial<Cidadao> {
     registrosPesoAltura12Meses: normalizarTextoCsv(linha["Registros de peso e altura simultâneos nos últimos 12 meses"]),
     ultimaMedicaoPressao: normalizarTextoCsv(linha["Última medição de pressão arterial"]),
     dataUltimaMedicaoPressao: normalizarTextoCsv(linha["Data da última medição de pressão arterial"]),
+    ...(acamado === undefined ? {} : { isAcamado: acamado }),
+    ...(domiciliado === undefined ? {} : { isDomiciliado: domiciliado }),
   };
 }
 
@@ -170,6 +179,7 @@ function aplicarLista(base: Cidadao, linha: LinhaCsv, lista: ListaTematica): Cid
     proximo.qtdVisitasPuerperio = numeroCsv(linha["Puerpério"]);
     proximo.qtdConsultasPuerperio = numeroCsv(linha["Consultas"]);
     proximo.dataUltimaConsultaPuerperio = normalizarTextoCsv(linha["Última consulta"]);
+    proximo.dataDesfechoGestacao = normalizarTextoCsv(linha["Data do desfecho da gestação"]) ?? normalizarTextoCsv(linha["Data do parto"]) ?? normalizarTextoCsv(linha["Data do desfecho"]);
   }
   if (lista === "Diabetes") {
     proximo.isDiabetico = true;
@@ -257,7 +267,7 @@ function cidadaoNovo(chave: string): Cidadao {
     id: crypto.randomUUID(), chave, nome: "Cidadão sem nome", dataNascimento: null, idadeStr: null, sexo: null, cpf: null, cns: null, microarea: null, telefone: null, endereco: null,
     diasUltimoAtendimentoMedico: null, mesesUltimoAtendimentoMedico: null, diasUltimoAtendimentoEnfermagem: null, mesesUltimoAtendimentoEnfermagem: null, diasUltimoAtendimentoOdontologico: null, mesesUltimoAtendimentoOdontologico: null, mesesUltimaVisitaDomiciliar: null, diasUltimaVisitaDomiciliar: null, pesoKg: null, alturaCm: null, dataUltimaMedicaoPesoAltura: null, beneficiarioBolsaFamilia: null, vigenciaBolsaFamilia: null, registrosPesoAltura12Meses: null, ultimaMedicaoPressao: null, dataUltimaMedicaoPressao: null,
     isMulher: false, examePreventivoUltimaAvaliacao: null, isGestante: false, dataDum: null, igSemanas: null, qtdConsultasPreNatal: null,
-    isHipertenso: false, isDiabetico: false, dataUltimaHemoglobinaGlicada: null, dataUltimaConsultaHipertensao: null, dataUltimaConsultaDiabetes: null,
+    isHipertenso: false, isDiabetico: false, isAcamado: false, isDomiciliado: false, dataUltimaHemoglobinaGlicada: null, dataUltimaConsultaHipertensao: null, dataUltimaConsultaDiabetes: null,
     isIdoso: false, isCrianca: false, qtdConsultasAte24Meses: null, dataPrimeiraConsultaInfantil: null, qtdMedicoesPesoAlturaAte24Meses: null, isSaudeBucal: false, fontes: [], atualizadoEm: Date.now(),
   };
 }

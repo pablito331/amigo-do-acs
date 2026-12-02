@@ -1,34 +1,49 @@
-import { idadeEmAnos, idadeEmMeses, mesesDesde } from "./date-utils";
+import { idadeEmAnos, idadeEmMeses, mesesDesde, paraData } from "./date-utils";
 import { normalizarRegrasPrioridade, type Cidadao, type Prioridade, type RegrasPrioridade } from "./domain";
 import { avaliarAcompanhamentoAntropometrico } from "./bolsa-familia";
+import { recenciaDinamicaPec } from "./recencia";
 
 function consultasEsperadas(igSemanas: string | null): number {
   const semanas = Number(String(igSemanas ?? "").match(/\d+/)?.[0]);
   if (!Number.isFinite(semanas) || semanas <= 0) return 1;
-  if (semanas < 20) return 2;
-  if (semanas < 28) return 3;
-  if (semanas < 34) return 4;
-  if (semanas < 37) return 5;
-  return 6;
+  return Math.min(7, Math.max(1, Math.ceil((semanas / 40) * 7)));
 }
 
 export function gerarPrioridades(cidadaos: Cidadao[], regras: RegrasPrioridade): Prioridade[] {
   const regrasAtivas = normalizarRegrasPrioridade(regras);
   const prioridades: Prioridade[] = [];
 
-  cidadaos.forEach((cidadao) => {
+  cidadaos.forEach((cidadaoOriginal) => {
+    const cidadao = recenciaDinamicaPec(cidadaoOriginal);
     const identificador = cidadao.nome || "Cidadão sem nome informado";
     const mesesVisita = cidadao.mesesUltimaVisitaDomiciliar;
-    if (regrasAtivas.categoriasAtivas.visitaDomiciliar && mesesVisita !== null && mesesVisita >= regrasAtivas.mesesVisitaAtrasada) {
+    const diasVisita = mesesVisita !== null ? mesesVisita * 30 + (cidadao.diasUltimaVisitaDomiciliar ?? 0) : cidadao.diasUltimaVisitaDomiciliar;
+    const beneficiarioBolsa = /^(sim|s|true|1|yes)$/i.test(cidadao.beneficiarioBolsaFamilia ?? "");
+    const condicaoEspecial = Boolean(cidadao.isDiabetico || cidadao.isHipertenso || cidadao.isAcamado || cidadao.isDomiciliado || cidadao.isGestante || cidadao.isIdoso || beneficiarioBolsa);
+    const pendenciasCriticas = [
+      cidadao.isDiabetico && (mesesDesde(cidadao.dataUltimaHemoglobinaGlicada) === null || mesesDesde(cidadao.dataUltimaHemoglobinaGlicada)! > regrasAtivas.mesesDiabetes),
+      cidadao.isHipertenso && (mesesDesde(cidadao.dataUltimaConsultaHipertensao) === null || mesesDesde(cidadao.dataUltimaConsultaHipertensao)! > regrasAtivas.mesesHipertensao),
+      cidadao.isMulher && (mesesDesde(cidadao.examePreventivoUltimaAvaliacao) === null || mesesDesde(cidadao.examePreventivoUltimaAvaliacao)! > regrasAtivas.mesesPreventivo),
+      (cidadao.vacinasBuscaAtiva ?? []).some((vacina) => /atrasad|pendente|não realizada|nao realizada/i.test(vacina.status ?? "")),
+    ].filter(Boolean).length;
+    const limiteVermelho = condicaoEspecial ? 60 : 90;
+    const limiteAmarelo = condicaoEspecial ? 30 : 60;
+    if (regrasAtivas.categoriasAtivas.visitaDomiciliar && diasVisita !== null && diasVisita > limiteAmarelo) {
       prioridades.push({
         id: `${cidadao.id}:visita`,
         cidadaoId: cidadao.id,
-        nivel: mesesVisita >= regrasAtivas.mesesVisitaAtrasada + 2 ? "alta" : "media",
+        nivel: (diasVisita !== null && (diasVisita > limiteVermelho || (diasVisita > 30 && pendenciasCriticas >= 2))) ? "alta" : "media",
         categoria: "Visita domiciliar",
         titulo: `${identificador}: visita em atraso`,
-        detalhe: `A última visita registrada foi há ${mesesVisita} mês(es).`,
+        detalhe: `A última visita registrada foi há aproximadamente ${diasVisita ?? 0} dia(s).${condicaoEspecial ? " Este cidadão possui condição de acompanhamento prioritário." : ""}`,
         referencia: null,
       });
+    }
+
+    const dataDesfecho = paraData(cidadao.dataDesfechoGestacao);
+    const diasPuerperio = dataDesfecho ? Math.floor((Date.now() - dataDesfecho.getTime()) / 86_400_000) : null;
+    if (regrasAtivas.categoriasAtivas.gestacao && diasPuerperio !== null && diasPuerperio >= 0 && diasPuerperio <= 42 && ((cidadao.qtdConsultasPuerperio ?? 0) < 1 || (cidadao.qtdVisitasPuerperio ?? 0) < 1)) {
+      prioridades.push({ id: `${cidadao.id}:puerperio`, cidadaoId: cidadao.id, nivel: diasPuerperio > 30 ? "alta" : "media", categoria: "Gestação e puerpério", titulo: `${identificador}: acompanhamento puerperal pendente`, detalhe: `Puerpério há ${diasPuerperio} dia(s); registre consulta e visita puerperal.`, referencia: cidadao.dataDesfechoGestacao ?? null });
     }
 
     const idade = idadeEmAnos(cidadao.dataNascimento);
