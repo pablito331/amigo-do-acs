@@ -153,4 +153,20 @@
   .relatorio-imprimivel .relatorio-resumo-print { background: #f8fafc !important; border-color: #cbd5e1 !important; }
   .relatorio-rodape { margin-top: 18mm !important; }
   .relatorio-rodape::after { content: "  ·  Página " counter(page); }
+  .relatorio-imprimindo-ranking .relatorio-secao:not(.secao-ranking),
+  .relatorio-imprimindo-domicilios .relatorio-secao:not(.secao-domicilios),
+  .relatorio-imprimindo-busca .relatorio-secao:not(.secao-busca),
+  .relatorio-imprimindo-duplicidades .relatorio-secao:not(.secao-duplicidades),
+  .relatorio-imprimindo-ranking .relatorio-controles,
+  .relatorio-imprimindo-domicilios .relatorio-controles,
+  .relatorio-imprimindo-busca .relatorio-controles,
+  .relatorio-imprimindo-duplicidades .relatorio-controles,
+  .relatorio-imprimindo-ranking .relatorio-cards,
+  .relatorio-imprimindo-domicilios .relatorio-cards,
+  .relatorio-imprimindo-busca .relatorio-cards,
+  .relatorio-imprimindo-duplicidades .relatorio-cards,
+  .relatorio-imprimindo-ranking .relatorio-resumo-print,
+  .relatorio-imprimindo-domicilios .relatorio-resumo-print,
+  .relatorio-imprimindo-busca .relatorio-resumo-print,
+  .relatorio-imprimindo-duplicidades .relatorio-resumo-print { display: none !important; }
 }
