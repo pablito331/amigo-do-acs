@@ -11,7 +11,7 @@ import { mesmaMicroarea } from "@/lib/microarea";
 import { classificarImcAdulto } from "@/lib/imc";
 import { gerarPrioridades } from "@/lib/priority";
 import { adicionarCidadaoNaAgenda, criarTarefaAtualizacaoPec } from "@/lib/routine";
-import { formatarRecenciaPec } from "@/lib/recencia";
+import { formatarRecenciaPec, recenciaDinamicaPec } from "@/lib/recencia";
 import { linkSmsCidadao, linkWhatsAppCidadao, linkWhatsAppResumoCidadao, textoResumoCidadao } from "@/lib/citizen-contact";
 
 const tiposVisita: TipoVisita[] = ["Domiciliar", "Busca ativa", "Acompanhamento", "Atualização cadastral"];
@@ -198,7 +198,10 @@ export default function Cidadaos() {
   const [situacaoVisita, setSituacaoVisita] = useState<"concluida" | "ausente">("concluida");
   const [observacoes, setObservacoes] = useState("");
 
-  const cidadaos = useLiveQuery(() => db.cidadaos.orderBy("nome").toArray(), []) ?? [];
+  const cidadaosImportados = useLiveQuery(() => db.cidadaos.orderBy("nome").toArray(), []) ?? [];
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setAgora(Date.now()), 60_000); return () => window.clearInterval(timer); }, []);
+  const cidadaos = useMemo(() => cidadaosImportados.map((item) => recenciaDinamicaPec(item, agora)), [cidadaosImportados, agora]);
   const visitas = useLiveQuery(() => db.visitas.orderBy("criadaEm").reverse().toArray(), []) ?? [];
   const configuracoes = useLiveQuery(() => db.configuracoes.get("configuracoes"), []);
   const microareaAtiva = configuracoes?.microareaAtiva ?? null;

@@ -50,6 +50,8 @@ export interface Cidadao {
   mesesUltimoAtendimentoOdontologico: number | null;
   mesesUltimaVisitaDomiciliar: number | null;
   diasUltimaVisitaDomiciliar: number | null;
+  /** Momento em que os valores de recência vieram do CSV Geral do PEC. */
+  recenciaImportadaEm?: number | null;
   pesoKg: number | null;
   alturaCm: number | null;
   dataUltimaMedicaoPesoAltura: string | null;

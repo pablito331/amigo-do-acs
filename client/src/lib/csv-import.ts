@@ -142,6 +142,7 @@ function limparCamposDaLista(cidadao: Cidadao, lista: ListaTematica): Cidadao {
 function aplicarLista(base: Cidadao, linha: LinhaCsv, lista: ListaTematica): Cidadao {
   const fontes = Array.from(new Set([...base.fontes, lista])) as ListaTematica[];
   const proximo: Cidadao = { ...base, ...valoresBase(linha), fontes, atualizadoEm: Date.now() };
+  if (lista === "Geral") proximo.recenciaImportadaEm = Date.now();
   if (lista === "Gestação e puerpério") {
     proximo.isGestante = true;
     proximo.dataDum = normalizarTextoCsv(linha["DUM"]) ?? normalizarTextoCsv(linha["Data da última menstruação"]);
