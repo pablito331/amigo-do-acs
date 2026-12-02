@@ -37,6 +37,11 @@ function chaveDomicilio(cidadao: Cidadao): string | null {
   return `${partes[0]}|${partes[1]}|${partes.at(-1) ?? ""}`;
 }
 
+function diasDesdeVisitaPec(cidadao: Cidadao): number | null {
+  if (cidadao.mesesUltimaVisitaDomiciliar !== null) return cidadao.mesesUltimaVisitaDomiciliar * 30 + (cidadao.diasUltimaVisitaDomiciliar ?? 0);
+  return cidadao.diasUltimaVisitaDomiciliar;
+}
+
 export interface ItemBuscaAtiva {
   cidadao: Cidadao;
   motivo: string;
@@ -101,10 +106,10 @@ export function rankingVisitasPec(cidadaos: Cidadao[], faixa: FaixaPeriodo): Ran
     grupos.set(microarea, [...(grupos.get(microarea) ?? []), cidadao]);
   }
   return Array.from(grupos.entries()).map(([microarea, pessoas]) => {
-    const comRecencia = pessoas.filter((item) => item.diasUltimaVisitaDomiciliar !== null || item.mesesUltimaVisitaDomiciliar !== null);
-    const comVisitaNoPeriodo = comRecencia.filter((item) => (item.diasUltimaVisitaDomiciliar ?? (item.mesesUltimaVisitaDomiciliar ?? 0) * 30) <= janelaDias);
+    const comRecencia = pessoas.filter((item) => diasDesdeVisitaPec(item) !== null);
+    const comVisitaNoPeriodo = comRecencia.filter((item) => (diasDesdeVisitaPec(item) ?? Number.POSITIVE_INFINITY) <= janelaDias);
     const domicilios = new Set(comVisitaNoPeriodo.map(chaveDomicilio).filter((chave): chave is string => Boolean(chave)));
-    const atrasos = comRecencia.map((item) => item.diasUltimaVisitaDomiciliar ?? (item.mesesUltimaVisitaDomiciliar ?? 0) * 30);
+    const atrasos = comRecencia.map((item) => diasDesdeVisitaPec(item) ?? 0);
     return { microarea, cidadaosComVisitaPec: comVisitaNoPeriodo.length, domiciliosVisitadosPec: domicilios.size, semRecencia: pessoas.length - comRecencia.length, maiorAtrasoDias: atrasos.length ? Math.max(...atrasos) : null };
   }).sort((a, b) => b.cidadaosComVisitaPec - a.cidadaosComVisitaPec || (b.maiorAtrasoDias ?? -1) - (a.maiorAtrasoDias ?? -1) || a.microarea.localeCompare(b.microarea, "pt-BR", { numeric: true }));
 }

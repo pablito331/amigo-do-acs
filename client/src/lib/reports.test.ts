@@ -34,6 +34,14 @@ describe("relatórios locais", () => {
     ]);
   });
 
+  it("interpreta a recência PEC como meses e dias combinados", () => {
+    const ranking = rankingVisitasPec([
+      cidadao("a", "06", { mesesUltimaVisitaDomiciliar: 0, diasUltimaVisitaDomiciliar: 7, endereco: "Rua A, 1, Centro" }),
+      cidadao("b", "06", { mesesUltimaVisitaDomiciliar: 1, diasUltimaVisitaDomiciliar: 2, endereco: "Rua B, 2, Centro" }),
+    ], { inicio: "2026-12-01", fim: "2026-12-07" });
+    expect(ranking[0]).toMatchObject({ domiciliosVisitadosPec: 1, cidadaosComVisitaPec: 1 });
+  });
+
   it("gera flag nominal para vacina atrasada", () => {
     const pessoa = cidadao("a", "06", { vacinasBuscaAtiva: [{ grupoAlvo: "Infantil", faixaEtaria: "0 a 9", status: "Atrasada", imunobiologico: "BCG", dose: "1" }] });
     expect(buscarAtivos([pessoa], "vacinas", new Date(), "06")).toHaveLength(1);
