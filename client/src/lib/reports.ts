@@ -21,8 +21,20 @@ export interface RankingMicroarea {
 export interface RankingVisitasPec {
   microarea: string;
   cidadaosComVisitaPec: number;
+  domiciliosVisitadosPec: number;
   semRecencia: number;
   maiorAtrasoDias: number | null;
+}
+
+function normalizarChaveEndereco(valor: string | null | undefined): string {
+  return (valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function chaveDomicilio(cidadao: Cidadao): string | null {
+  const partes = (cidadao.endereco ?? "").split(",").map((parte) => normalizarChaveEndereco(parte));
+  if (partes.length < 2 || !partes[0] || !partes[1]) return null;
+  // Complementos como CASA 1/CASA 2 identificam famílias, não um novo imóvel.
+  return `${partes[0]}|${partes[1]}|${partes.at(-1) ?? ""}`;
 }
 
 export interface ItemBuscaAtiva {
@@ -91,8 +103,9 @@ export function rankingVisitasPec(cidadaos: Cidadao[], faixa: FaixaPeriodo): Ran
   return Array.from(grupos.entries()).map(([microarea, pessoas]) => {
     const comRecencia = pessoas.filter((item) => item.diasUltimaVisitaDomiciliar !== null || item.mesesUltimaVisitaDomiciliar !== null);
     const comVisitaNoPeriodo = comRecencia.filter((item) => (item.diasUltimaVisitaDomiciliar ?? (item.mesesUltimaVisitaDomiciliar ?? 0) * 30) <= janelaDias);
+    const domicilios = new Set(comVisitaNoPeriodo.map(chaveDomicilio).filter((chave): chave is string => Boolean(chave)));
     const atrasos = comRecencia.map((item) => item.diasUltimaVisitaDomiciliar ?? (item.mesesUltimaVisitaDomiciliar ?? 0) * 30);
-    return { microarea, cidadaosComVisitaPec: comVisitaNoPeriodo.length, semRecencia: pessoas.length - comRecencia.length, maiorAtrasoDias: atrasos.length ? Math.max(...atrasos) : null };
+    return { microarea, cidadaosComVisitaPec: comVisitaNoPeriodo.length, domiciliosVisitadosPec: domicilios.size, semRecencia: pessoas.length - comRecencia.length, maiorAtrasoDias: atrasos.length ? Math.max(...atrasos) : null };
   }).sort((a, b) => b.cidadaosComVisitaPec - a.cidadaosComVisitaPec || (b.maiorAtrasoDias ?? -1) - (a.maiorAtrasoDias ?? -1) || a.microarea.localeCompare(b.microarea, "pt-BR", { numeric: true }));
 }
 
