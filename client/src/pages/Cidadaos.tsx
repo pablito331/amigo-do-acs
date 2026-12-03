@@ -12,6 +12,7 @@ import { classificarImcAdulto } from "@/lib/imc";
 import { gerarPrioridades } from "@/lib/priority";
 import { adicionarCidadaoNaAgenda, criarTarefaAtualizacaoPec } from "@/lib/routine";
 import { formatarRecenciaPec, recenciaDinamicaPec } from "@/lib/recencia";
+import { avaliarGestacao } from "@/lib/gestacao";
 import { linkSmsCidadao, linkWhatsAppCidadao, linkWhatsAppResumoCidadao, textoResumoCidadao } from "@/lib/citizen-contact";
 
 const tiposVisita: TipoVisita[] = ["Domiciliar", "Busca ativa", "Acompanhamento", "Atualização cadastral"];
@@ -28,11 +29,17 @@ function ehSexoFeminino(cidadao: Cidadao) {
 
 export function linhasResumoClinico(cidadao: Cidadao): [string, string][] {
   const eCrianca = ehCrianca(cidadao.dataNascimento, cidadao.idadeStr);
+  const gestacao = avaliarGestacao(cidadao);
+  const textoGestacao = gestacao.ativa
+    ? `Sim${cidadao.dataDum ? ` · DUM ${formatarData(cidadao.dataDum)}` : ""} · IG ${gestacao.semanas !== null ? `${gestacao.semanas} semanas` : cidadao.igSemanas ?? "não informada"} · ${cidadao.qtdConsultasPreNatal ?? 0} consulta(s)`
+    : cidadao.isGestante && gestacao.encerradaPorDum
+      ? `Ciclo encerrado pela DUM (${gestacao.semanas} semanas calculadas), mas ainda consta ativa no PEC — atualizar no sistema de origem`
+      : "Não";
   return [
     ["Listas consolidadas", cidadao.fontes.length ? cidadao.fontes.join(" · ") : "Cadastro Geral"],
     (cidadao.isAcamado || cidadao.isDomiciliado) && ["Atenção domiciliar", [cidadao.isAcamado && "Acamado", cidadao.isDomiciliado && "Domiciliado"].filter(Boolean).join(" · ")],
     cidadao.beneficiarioBolsaFamilia && ["Bolsa Família", cidadao.beneficiarioBolsaFamilia],
-    (ehSexoFeminino(cidadao) || cidadao.isGestante) && ["Gestação", cidadao.isGestante ? `Sim${cidadao.dataDum ? ` · DUM ${formatarData(cidadao.dataDum)}` : ""} · IG ${cidadao.igSemanas ?? "não informada"} · ${cidadao.qtdConsultasPreNatal ?? 0} consulta(s)` : "Não"],
+    (ehSexoFeminino(cidadao) || cidadao.isGestante) && ["Gestação", textoGestacao],
     cidadao.isDiabetico && ["Diabetes", `Hb: ${formatarData(cidadao.dataUltimaHemoglobinaGlicada)} · consulta: ${formatarData(cidadao.dataUltimaConsultaDiabetes)}`],
     cidadao.isHipertenso && ["Hipertensão", `PA: ${formatarData(cidadao.dataUltimaMedicaoPressao)} · consulta: ${formatarData(cidadao.dataUltimaConsultaHipertensao)}`],
     cidadao.isMulher && ["Rastreamento", formatarData(cidadao.examePreventivoUltimaAvaliacao)],

@@ -2,6 +2,7 @@ import { idadeEmAnos, idadeEmMeses, mesesDesde, paraData } from "./date-utils";
 import { normalizarRegrasPrioridade, type Cidadao, type Prioridade, type RegrasPrioridade } from "./domain";
 import { avaliarAcompanhamentoAntropometrico } from "./bolsa-familia";
 import { recenciaDinamicaPec } from "./recencia";
+import { avaliarGestacao } from "./gestacao";
 
 function consultasEsperadas(igSemanas: string | null): number {
   const semanas = Number(String(igSemanas ?? "").match(/\d+/)?.[0]);
@@ -16,10 +17,12 @@ export function gerarPrioridades(cidadaos: Cidadao[], regras: RegrasPrioridade):
   cidadaos.forEach((cidadaoOriginal) => {
     const cidadao = recenciaDinamicaPec(cidadaoOriginal);
     const identificador = cidadao.nome || "Cidadão sem nome informado";
+    const gestacao = avaliarGestacao(cidadao);
+    const gestanteAtiva = gestacao.ativa;
     const mesesVisita = cidadao.mesesUltimaVisitaDomiciliar;
     const diasVisita = mesesVisita !== null ? mesesVisita * 30 + (cidadao.diasUltimaVisitaDomiciliar ?? 0) : cidadao.diasUltimaVisitaDomiciliar;
     const beneficiarioBolsa = /^(sim|s|true|1|yes)$/i.test(cidadao.beneficiarioBolsaFamilia ?? "");
-    const condicaoEspecial = Boolean(cidadao.isDiabetico || cidadao.isHipertenso || cidadao.isAcamado || cidadao.isDomiciliado || cidadao.isGestante || cidadao.isIdoso || beneficiarioBolsa);
+    const condicaoEspecial = Boolean(cidadao.isDiabetico || cidadao.isHipertenso || cidadao.isAcamado || cidadao.isDomiciliado || gestanteAtiva || cidadao.isIdoso || beneficiarioBolsa);
     const pendenciasCriticas = [
       cidadao.isDiabetico && (mesesDesde(cidadao.dataUltimaHemoglobinaGlicada) === null || mesesDesde(cidadao.dataUltimaHemoglobinaGlicada)! > regrasAtivas.mesesDiabetes),
       cidadao.isHipertenso && (mesesDesde(cidadao.dataUltimaConsultaHipertensao) === null || mesesDesde(cidadao.dataUltimaConsultaHipertensao)! > regrasAtivas.mesesHipertensao),
@@ -88,16 +91,16 @@ export function gerarPrioridades(cidadaos: Cidadao[], regras: RegrasPrioridade):
       });
     }
 
-    const esperado = consultasEsperadas(cidadao.igSemanas);
-    if (regrasAtivas.categoriasAtivas.gestacao && cidadao.isGestante && (cidadao.qtdConsultasPreNatal ?? 0) < esperado) {
+    const esperado = consultasEsperadas(gestacao.semanas !== null ? String(gestacao.semanas) : cidadao.igSemanas);
+    if (regrasAtivas.categoriasAtivas.gestacao && gestanteAtiva && (cidadao.qtdConsultasPreNatal ?? 0) < esperado) {
       prioridades.push({
         id: `${cidadao.id}:gestacao`,
         cidadaoId: cidadao.id,
         nivel: "alta",
         categoria: "Gestação e puerpério",
         titulo: `${identificador}: pré-natal requer atenção`,
-        detalhe: `Há ${cidadao.qtdConsultasPreNatal ?? 0} consulta(s) para a idade gestacional informada; referência local: ${esperado}.`,
-        referencia: cidadao.igSemanas,
+        detalhe: `Há ${cidadao.qtdConsultasPreNatal ?? 0} consulta(s); referência esperada: ${esperado} para aproximadamente ${gestacao.semanas ?? cidadao.igSemanas ?? "?"} semana(s).`,
+        referencia: cidadao.dataDum ?? cidadao.igSemanas,
       });
     }
 
