@@ -81,12 +81,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <nav className="sticky top-0 z-40 flex overflow-x-auto border-b border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur lg:hidden print:hidden" aria-label="Navegação móvel">
+      <nav className="nav-movel-fixa fixed inset-x-0 bottom-0 z-50 flex overflow-x-auto border-t border-slate-200 bg-white/95 px-2 py-1.5 shadow-[0_-8px_24px_rgba(25,54,95,0.10)] backdrop-blur supports-[backdrop-filter]:bg-white/80 lg:hidden print:hidden" aria-label="Navegação móvel">
         {navegacao.map((item) => {
           const Icone = item.icone;
           const ativo = localizacao === item.caminho;
           return (
-            <button key={item.caminho} onClick={() => navegar(item.caminho)} className={`flex min-w-[72px] shrink-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-semibold ${ativo ? "bg-[#eaf3ff] text-[#0757a5]" : "text-slate-500"}`}>
+            <button key={item.caminho} onClick={() => navegar(item.caminho)} aria-current={ativo ? "page" : undefined} className={`flex min-w-[72px] shrink-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-semibold ${ativo ? "bg-[#eaf3ff] text-[#0757a5]" : "text-slate-500"}`}>
               <Icone className="h-5 w-5" />
               <span className="truncate">{item.rotulo}</span>
             </button>
@@ -138,7 +138,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <div className="flex flex-wrap items-center justify-end gap-3"><label className="flex items-center gap-2 rounded-lg border border-[#bdd2eb] bg-[#f7fbff] px-2.5 py-1.5 text-xs font-semibold text-[#0757a5]"><Filter className="h-3.5 w-3.5" /><span className="hidden sm:inline">Microárea mestre</span><select aria-label="Filtro mestre de microárea" value={configuracoes?.microareaAtiva ?? ""} onChange={(event) => void alterarMicroarea(event.target.value)} className="max-w-44 bg-transparent text-xs font-bold outline-none"><option value="">Todas (inclui não vinculados)</option>{microareas.map((microarea) => <option key={microarea} value={microarea}>Microárea {microarea}</option>)}<option value={FILTRO_SEM_MICROAREA}>Sem microárea / não vinculado</option></select></label><div className="flex items-center gap-2 text-xs font-medium text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" />Pronto para trabalhar offline</div></div>
             </div>
           </div>
-          <div className="px-4 py-6 sm:px-7 sm:py-8">{children}</div>
+          <div className="px-4 py-6 pb-24 sm:px-7 sm:py-8 sm:pb-24 lg:pb-8">{children}</div>
         </main>
       </div>
 

@@ -131,6 +131,10 @@
 }
 
 @layer utilities {
+  .nav-movel-fixa {
+    padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+  }
+
   .icon-blue { background-color: #eff6ff; color: #0757a5; }
   .icon-teal { background-color: #f0fdfa; color: #0f766e; }
   .icon-orange { background-color: #fff7ed; color: #c2410c; }
